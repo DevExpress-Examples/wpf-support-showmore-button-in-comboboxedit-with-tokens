@@ -1,10 +1,8 @@
-﻿using DevExpress.Mvvm;
-using DevExpress.Mvvm.UI;
+﻿using DevExpress.Mvvm.UI;
 using DevExpress.Mvvm.UI.Interactivity;
 using DevExpress.Xpf.Editors;
 using DevExpress.Xpf.Editors.Internal;
 using System;
-using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
@@ -64,12 +62,12 @@ namespace MoreTokensApp {
 
         #endregion
 
-        public DelegateCommand ToggleExpandCollapseCommand { get; protected set; }
+        ButtonInfo showMoreButton;
+        ButtonInfo dropDownButton;
 
         protected override void OnAttached() {
             base.OnAttached();
             InitializeBehavior();
-            ToggleExpandCollapseCommand = new DelegateCommand(ToggleExpandCollapse);
         }
 
         protected void InitializeBehavior() {
@@ -110,21 +108,27 @@ namespace MoreTokensApp {
 
         protected void ConfigureShowMoreButton() {
             ComboBoxEdit.AllowDefaultButton = false;
-            var showMoreButton = new ButtonInfo {
+            showMoreButton = new ButtonInfo {
                 GlyphKind = GlyphKind.User,
-                ButtonKind = ButtonKind.Toggle,
-                Command = ToggleExpandCollapseCommand
+                ButtonKind = ButtonKind.Toggle
             };
             showMoreButton.SetBinding(ButtonInfo.ContentProperty, new Binding(nameof(ShowMoreButtonText)) { Source = this });
             showMoreButton.SetBinding(ButtonInfo.VisibilityProperty, new Binding(nameof(ShowMoreButtonVisible)) { Source = this, Converter = new DevExpress.Mvvm.UI.BooleanToVisibilityConverter() });
             showMoreButton.SetBinding(ButtonInfo.IsCheckedProperty, new Binding(nameof(IsExpanded)) { Source = this });
             ComboBoxEdit.Buttons.Add(showMoreButton);
-            ComboBoxEdit.Buttons.Add(new ButtonInfo { GlyphKind = GlyphKind.DropDown, IsDefaultButton = true });
+            dropDownButton = new ButtonInfo { GlyphKind = GlyphKind.DropDown, IsDefaultButton = true };
+            ComboBoxEdit.Buttons.Add(dropDownButton);
         }
 
         protected override void OnDetaching() {
             ComboBoxEdit.SizeChanged -= ComboBoxEdit_SizeChanged;
             ComboBoxEdit.EditValueChanged -= ComboBoxEdit_EditValueChanged;
+            ComboBoxEdit.Loaded -= ComboBoxEdit_Loaded;
+            BindingOperations.ClearBinding(this, ScrollableHeightProperty);
+            ComboBoxEdit.Buttons.Remove(showMoreButton);
+            ComboBoxEdit.Buttons.Remove(dropDownButton);
+            ComboBoxEdit.ClearValue(FrameworkElement.MaxHeightProperty);
+            ComboBoxEdit.ClearValue(ButtonEdit.AllowDefaultButtonProperty);
             base.OnDetaching();
         }
 
@@ -133,15 +137,13 @@ namespace MoreTokensApp {
         }
 
         protected void UpdateShowMoreButtonVisibility() {
+            if(ComboBoxEdit == null)
+                return;
             if(IsExpanded && ComboBoxEdit.ActualHeight / CollapsedHeight <= 1) {
                 IsExpanded = false;
             }
             ShowMoreButtonVisible = ScrollableHeight > 0 || IsExpanded;
             Dispatcher.BeginInvoke(new Action(UpdateShowMoreButtonText), System.Windows.Threading.DispatcherPriority.Loaded);
-        }
-
-        protected void ToggleExpandCollapse() {
-            IsExpanded = !IsExpanded;
         }
     }
 
